@@ -152,16 +152,46 @@ async function apiCall<T>(
       const endpointPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
       const url = `${baseUrl}${endpointPath}`;
       
+      // Check if it's likely a CORS issue
+      const isLikelyCors = error.message.includes('CORS') || 
+                          error.message.includes('cross-origin') ||
+                          error.message.includes('Failed to fetch') ||
+                          error.message.includes('NetworkError');
+      
       console.error('🌐 Network Error - Unable to connect to backend:', {
         url,
         error: error.message,
-        suggestion: 'Check if backend is running and accessible'
+        baseUrl: API_BASE_URL,
+        environment: process.env.NODE_ENV,
+        reactAppApiUrl: process.env.REACT_APP_API_URL || 'not set',
+        isLikelyCors,
+        suggestion: isLikelyCors 
+          ? 'This might be a CORS issue. Check if backend allows requests from this origin.' 
+          : 'Check if backend is running and accessible'
       });
-      const networkError: any = new Error(
-        `Unable to connect to backend server at ${baseUrl}. Please check if the backend is running.`
-      );
+      
+      let errorMessage = `Cannot connect to backend server at ${baseUrl}.\n\n`;
+      
+      if (isLikelyCors) {
+        errorMessage += `⚠️ CORS Error: The backend might not allow requests from this origin.\n\n`;
+        errorMessage += `Please check:\n`;
+        errorMessage += `1. Backend CORS configuration allows requests from: ${typeof window !== 'undefined' ? window.location.origin : 'your Vercel domain'}\n`;
+        errorMessage += `2. Backend is running and not sleeping (Render free tier sleeps after inactivity)\n`;
+        errorMessage += `3. Environment variable REACT_APP_API_URL is set in Vercel: ${process.env.REACT_APP_API_URL || 'NOT SET'}\n`;
+        errorMessage += `4. Backend URL is correct: ${API_BASE_URL}\n`;
+      } else {
+        errorMessage += `Please check:\n`;
+        errorMessage += `1. Backend is running and accessible\n`;
+        errorMessage += `2. Environment variable REACT_APP_API_URL is set in Vercel: ${process.env.REACT_APP_API_URL || 'NOT SET'}\n`;
+        errorMessage += `3. Backend URL is correct: ${API_BASE_URL}\n`;
+        errorMessage += `4. Network connectivity is working\n`;
+      }
+      
+      const networkError: any = new Error(errorMessage);
       networkError.isNetworkError = true;
+      networkError.isCorsError = isLikelyCors;
       networkError.url = url;
+      networkError.baseUrl = baseUrl;
       throw networkError;
     }
     

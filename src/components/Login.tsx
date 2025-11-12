@@ -31,7 +31,23 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
       let errorMessage = 'Login failed. Please try again.';
       
       if (err.isNetworkError) {
-        errorMessage = `Cannot connect to backend server. Please ensure the backend is running and accessible.`;
+        if (err.isCorsError) {
+          errorMessage = `CORS Error: Cannot connect to backend server.\n\n` +
+            `This usually means:\n` +
+            `1. Backend CORS is not configured to allow requests from ${window.location.origin}\n` +
+            `2. Backend might be sleeping (Render free tier sleeps after inactivity)\n` +
+            `3. Check Vercel environment variables: REACT_APP_API_URL should be set to: https://carsale-backend-1.onrender.com/api\n\n` +
+            `Backend URL: ${err.baseUrl || 'unknown'}\n` +
+            `Full URL: ${err.url || 'unknown'}`;
+        } else {
+          errorMessage = `Cannot connect to backend server.\n\n` +
+            `Backend URL: ${err.baseUrl || 'unknown'}\n` +
+            `Full URL: ${err.url || 'unknown'}\n\n` +
+            `Please check:\n` +
+            `1. Backend is running and accessible\n` +
+            `2. Environment variable REACT_APP_API_URL is set in Vercel\n` +
+            `3. Network connectivity is working`;
+        }
       } else if (err.status === 401) {
         errorMessage = 'Invalid username or password. Please try again.';
       } else if (err.status === 404) {
